@@ -1,23 +1,113 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Hello World Page</title>
-  <style>
-    body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; }
-    h1 { color: #2c3e50; }
-    button { padding: 10px 20px; font-size: 16px; cursor: pointer; }
-  </style>
+    <meta charset="UTF-8">
+    <title>Mini 3D Browser Game - Level Up!</title>
+    <style>
+        body { margin: 0; overflow: hidden; }
+        canvas { display: block; }
+    </style>
 </head>
 <body>
-  <h1>Hello World!</h1>
-  <p>Click the button below:</p>
-  <button onclick="sayHello()">Click Me</button>
+<script src="https://unpkg.com/three@0.152.2/build/three.min.js"></script>
+<script>
+    // ===== Scene, Camera, Renderer =====
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb); // sky blue
 
-  <script>
-    function sayHello() {
-      alert("Hello from JavaScript!");
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 5, 10);
+
+    const renderer = new THREE.WebGLRenderer({antialias:true});
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    // ===== Lighting =====
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+    scene.add(ambientLight);
+
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+    directionalLight.position.set(10, 20, 10);
+    directionalLight.castShadow = true;
+    scene.add(directionalLight);
+
+    // ===== Ground =====
+    const groundGeo = new THREE.PlaneGeometry(50,50);
+    const groundMat = new THREE.MeshStandardMaterial({color:0x228B22});
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI/2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // ===== Player Cube =====
+    const cubeGeo = new THREE.BoxGeometry(1,1,1);
+    const cubeMat = new THREE.MeshStandardMaterial({color:0xff0000});
+    const player = new THREE.Mesh(cubeGeo, cubeMat);
+    player.position.y = 0.5;
+    player.castShadow = true;
+    scene.add(player);
+
+    // ===== Obstacles =====
+    const obstacles = [];
+    const obstacleMat = new THREE.MeshStandardMaterial({color:0x0000ff});
+    for(let i=0;i<10;i++){
+        const obs = new THREE.Mesh(new THREE.BoxGeometry(1,1,1), obstacleMat);
+        obs.position.set(
+            (Math.random()-0.5)*40,
+            0.5,
+            (Math.random()-0.5)*40
+        );
+        obs.castShadow = true;
+        scene.add(obs);
+        obstacles.push(obs);
     }
-  </script>
+
+    // ===== Controls =====
+    const keys = {};
+    window.addEventListener('keydown', e=>keys[e.key.toLowerCase()]=true);
+    window.addEventListener('keyup', e=>keys[e.key.toLowerCase()]=false);
+
+    const speed = 0.1;
+
+    function movePlayer() {
+        let dx = 0, dz = 0;
+        if(keys['w'] || keys['arrowup']) dz -= speed;
+        if(keys['s'] || keys['arrowdown']) dz += speed;
+        if(keys['a'] || keys['arrowleft']) dx -= speed;
+        if(keys['d'] || keys['arrowright']) dx += speed;
+
+        // Boundary check (-25 to +25)
+        player.position.x = THREE.MathUtils.clamp(player.position.x + dx, -24.5, 24.5);
+        player.position.z = THREE.MathUtils.clamp(player.position.z + dz, -24.5, 24.5);
+    }
+
+    // ===== Camera follow (rotating around player) =====
+    let angle = 0;
+    function updateCamera() {
+        angle += 0.01;
+        const radius = 10;
+        camera.position.x = player.position.x + Math.sin(angle)*radius;
+        camera.position.z = player.position.z + Math.cos(angle)*radius;
+        camera.position.y = player.position.y + 5;
+        camera.lookAt(player.position);
+    }
+
+    // ===== Animation Loop =====
+    function animate(){
+        requestAnimationFrame(animate);
+        movePlayer();
+        updateCamera();
+        renderer.render(scene, camera);
+    }
+    animate();
+
+    // ===== Resize =====
+    window.addEventListener('resize', ()=>{
+        camera.aspect = window.innerWidth/window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+</script>
 </body>
 </html>
